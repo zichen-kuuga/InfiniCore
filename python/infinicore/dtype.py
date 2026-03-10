@@ -68,6 +68,7 @@ float16 = dtype(_infinicore.DataType.F16)
 half = float16
 bfloat16 = dtype(_infinicore.DataType.BF16)
 uint8 = dtype(_infinicore.DataType.U8)
+uint32 = dtype(_infinicore.DataType.U32)
 int8 = dtype(_infinicore.DataType.I8)
 int16 = dtype(_infinicore.DataType.I16)
 short = int16

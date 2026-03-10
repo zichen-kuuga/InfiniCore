@@ -94,13 +94,16 @@ __C infiniStatus_t infiniopPagedAttentionPrefill(
     const void *seq_lens,
     const void *cum_seq_lens_q,
     const void *alibi_slopes,
-    void *stream) {
+    void *stream,
+    float scale,
+    std::vector<int32_t> size, 
+    std::vector<int32_t> stride) {
 
 #define CALCULATE(CASE, NAMESPACE)                                                                      \
     case CASE:                                                                                          \
         return reinterpret_cast<op::paged_attention_prefill::NAMESPACE::Descriptor *>(desc)->calculate( \
             workspace, workspace_size, out, q, k_cache, v_cache, block_tables,                          \
-            seq_lens, cum_seq_lens_q, alibi_slopes, stream);
+            seq_lens, cum_seq_lens_q, alibi_slopes, stream, scale, size, stride);
 
     switch (desc->device_type) {
 #ifdef ENABLE_NVIDIA_API
@@ -121,6 +124,22 @@ __C infiniStatus_t infiniopPagedAttentionPrefill(
     default:
         return INFINI_STATUS_DEVICE_TYPE_NOT_SUPPORTED;
     }
+}
+
+__C infiniStatus_t infiniopPagedAttentionPrefill_meta(
+    void *input_offsets,
+    void *total_sequence_lengths,
+    void *mtt_tasks,
+    int num_batch,
+    int num_q_heads,
+    int num_kv_heads,
+    int block_size,
+    void *stream) {
+                                                               
+    return op::paged_attention_prefill::moore::Descriptor::meta( 
+        input_offsets, total_sequence_lengths, mtt_tasks, num_batch, num_q_heads, 
+        num_kv_heads, block_size, stream);
+
 }
 
 __C infiniStatus_t infiniopDestroyPagedAttentionPrefillDescriptor(

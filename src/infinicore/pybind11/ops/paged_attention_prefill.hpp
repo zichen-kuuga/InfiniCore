@@ -31,12 +31,13 @@ void py_paged_attention_prefill_(Tensor out,
                                  Tensor history_lens,
                                  Tensor cu_seqlens_q,
                                  py::object alibi_slopes,
-                                 float scale) {
+                                 float scale,
+                                 Tensor mtt_tasks) {
     std::optional<Tensor> alibi_slopes_tensor = std::nullopt;
     if (!alibi_slopes.is_none()) {
         alibi_slopes_tensor = alibi_slopes.cast<Tensor>();
     }
-    op::paged_attention_prefill_(out, q, k_cache, v_cache, block_tables, history_lens, cu_seqlens_q, alibi_slopes_tensor, scale);
+    op::paged_attention_prefill_(out, q, k_cache, v_cache, block_tables, history_lens, cu_seqlens_q, alibi_slopes_tensor, scale, mtt_tasks);
 }
 
 inline void bind_paged_attention_prefill(py::module &m) {
@@ -63,6 +64,7 @@ inline void bind_paged_attention_prefill(py::module &m) {
           py::arg("cu_seqlens_q"),
           py::arg("alibi_slopes") = py::none(),
           py::arg("scale") = 1.0,
+          py::arg("mtt_tasks"),
           R"doc(In-place paged attention prefill for packed variable-length queries.)doc");
 }
 

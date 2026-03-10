@@ -16,13 +16,13 @@ Tensor py_paged_attention(Tensor q, Tensor k_cache, Tensor v_cache, Tensor block
     return op::paged_attention(q, k_cache, v_cache, block_tables, cache_lens, alibi_slopes_tensor, scale);
 }
 
-void py_paged_attention_(Tensor out, Tensor q, Tensor k_cache, Tensor v_cache, Tensor block_tables, Tensor cache_lens, pybind11::object alibi_slopes, float scale) {
+void py_paged_attention_(Tensor out, Tensor q, Tensor k_cache, Tensor v_cache, Tensor block_tables, Tensor cache_lens, pybind11::object alibi_slopes, float scale, Tensor mtt_tasks, Tensor mate_workspace_buffer) {
     std::optional<Tensor> alibi_slopes_tensor = std::nullopt;
     if (!alibi_slopes.is_none()) {
         alibi_slopes_tensor = alibi_slopes.cast<Tensor>();
     }
 
-    op::paged_attention_(out, q, k_cache, v_cache, block_tables, cache_lens, alibi_slopes_tensor, scale);
+    op::paged_attention_(out, q, k_cache, v_cache, block_tables, cache_lens, alibi_slopes_tensor, scale, mtt_tasks, mate_workspace_buffer);
 }
 
 inline void bind_paged_attention(py::module &m) {
@@ -47,6 +47,8 @@ inline void bind_paged_attention(py::module &m) {
           py::arg("cache_lens"),
           py::arg("alibi_slopes"),
           py::arg("scale"),
+          py::arg("mtt_tasks"),
+          py::arg("scmate_workspace_bufferale"),
           R"doc(In-place paged attention of query and key cache tensors.)doc");
 }
 

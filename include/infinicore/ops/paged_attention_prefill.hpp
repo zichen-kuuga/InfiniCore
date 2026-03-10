@@ -21,14 +21,35 @@ public:
      * 8. alibi_slopes: ALiBi bias slopes (optional)
      * 9. scale: Scaling factor (typically 1/sqrt(head_size))
      */
-    using schema = void (*)(Tensor, Tensor, Tensor, Tensor, Tensor, Tensor, Tensor, std::optional<Tensor>, float);
+    using schema = void (*)(Tensor, Tensor, Tensor, Tensor, Tensor, Tensor, Tensor, std::optional<Tensor>, float, Tensor);
 
     static void execute(Tensor out, Tensor q, Tensor k_cache, Tensor v_cache,
                         Tensor block_tables, Tensor total_kv_lens, Tensor cum_seqlens_q,
-                        std::optional<Tensor> alibi_slopes, float scale);
+                        std::optional<Tensor> alibi_slopes, float scale, Tensor mtt_tasks);
 
     static common::OpDispatcher<schema> &dispatcher();
+
+    using schema_meta = void (*)(Tensor, Tensor, Tensor, int, int, int, int);
+
+    static void meta(Tensor input_offsets,
+        Tensor total_sequence_lengths,
+        Tensor mtt_tasks,
+        int num_batch,
+        int num_q_heads,
+        int num_kv_heads,
+        int block_size);
+
+    static common::OpDispatcher<schema_meta> &dispatcher_meta();
 };
+
+void paged_attention_prefill_meta(
+    Tensor input_offsets,
+    Tensor total_sequence_lengths,
+    Tensor mtt_tasks,
+    int num_batch,
+    int num_q_heads,
+    int num_kv_heads,
+    int block_size);
 
 Tensor paged_attention_prefill(Tensor q,
                                Tensor k_cache,
@@ -47,6 +68,7 @@ void paged_attention_prefill_(Tensor out,
                               Tensor total_kv_lens,
                               Tensor cum_seqlens_q,
                               std::optional<Tensor> alibi_slopes,
-                              float scale);
+                              float scale,
+                              Tensor mtt_tasks);
 
 } // namespace infinicore::op

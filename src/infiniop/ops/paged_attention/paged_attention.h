@@ -46,7 +46,17 @@
             void *out, const void *q, const void *k_cache, const void *v_cache, \
             const void *block_tables, const void *seq_lens,                     \
             const void *alibi_slopes,                                           \
-            void *stream) const;                                                \
+            void *stream, float scale,                                          \
+            void *mtt_tasks,                                                    \
+            void *mate_workspace_buffer,                                        \
+            std::vector<int32_t> size,                                          \
+            std::vector<int32_t> stride) const;                                 \
+                                                                                \
+        static infiniStatus_t meta(                                             \
+            void *input_offsets, void *total_sequence_lengths,                  \
+            void *mtt_tasks, int num_batch, int num_q_heads, int num_kv_heads,  \
+            int block_size,                                                     \
+            void *stream);                                                      \
     };                                                                          \
     }
 

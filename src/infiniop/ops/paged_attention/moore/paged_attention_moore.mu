@@ -6,6 +6,8 @@
 
 #include "../../../devices/moore/moore_common.h"
 #include "paged_attention_moore.h"
+#include "../../paged_attention_prefill/moore/flashattention.h"
+#include "../../paged_attention_prefill/moore/flashattention_meta.h"
 
 namespace op::paged_attention::moore {
 
@@ -103,112 +105,161 @@ infiniStatus_t Descriptor::calculate(
     void *workspace, size_t workspace_size,
     void *out, const void *q, const void *k_cache, const void *v_cache,
     const void *block_tables, const void *cache_lens, const void *alibi_slopes,
-    void *stream_) const {
+    void *stream_,
+    float scale,
+    void *mtt_tasks,
+    void *mate_workspace_buffer,
+    std::vector<int32_t> size, 
+    std::vector<int32_t> stride) const {
 
-    bool need_workspace = false;
-    if (const char *env = std::getenv("INFINIOP_FLASH_DECODE_SPLITKV")) {
-        // "auto" may enable split-kv depending on the runtime heuristic.
-        need_workspace = (std::strcmp(env, "auto") == 0) || (std::strcmp(env, "1") == 0) || (std::strcmp(env, "true") == 0);
-    } else {
-        // Keep hd64 behavior unchanged, but for hd128 we default to split-kv decode, which needs workspace.
-        need_workspace = (_info.head_size == 128);
-    }
-    if (need_workspace && workspace_size < _workspace_size) {
-        return INFINI_STATUS_INSUFFICIENT_WORKSPACE;
-    }
+    musaStream_t stream = (musaStream_t)stream_;
 
-    auto stream = static_cast<musaStream_t>(stream_);
+    gqa_attn_decode_with_kvcache(
+        const_cast<void*>(q),
+        const_cast<void*>(k_cache),
+        const_cast<void*>(v_cache),
+        const_cast<void*>(block_tables),
+        const_cast<void*>(mtt_tasks),
+        const_cast<void*>(mate_workspace_buffer),
+        true, 
+        scale,
+        out,
+        size,
+        stride,
+        stream
+    );
 
-    const float *alibi_ptr = (alibi_slopes == nullptr) ? nullptr : static_cast<const float *>(alibi_slopes);
+    return INFINI_STATUS_SUCCESS;
 
-    if (_info.index_dtype == INFINI_DTYPE_I64) {
-        const auto *block_table_i64 = static_cast<const int64_t *>(block_tables);
-        const auto *cache_lens_i64 = static_cast<const int64_t *>(cache_lens);
-        switch (_info.head_size) {
-        case 64:
-            return launch_decode_hd64_i64(
-                workspace, workspace_size,
-                out, q, k_cache, v_cache, _info.dtype,
-                block_table_i64, cache_lens_i64, alibi_ptr,
-                _info.num_heads, _info.num_seqs, _info.num_kv_heads, _info.scale,
-                _info.max_num_blocks_per_seq, _info.page_block_size,
-                _info.q_stride, _info.k_batch_stride, _info.k_row_stride, _info.k_head_stride,
-                _info.v_batch_stride, _info.v_row_stride, _info.v_head_stride,
-                _info.o_stride, stream);
-        case 128:
-            return launch_decode_hd128_i64(
-                workspace, workspace_size,
-                out, q, k_cache, v_cache, _info.dtype,
-                block_table_i64, cache_lens_i64, alibi_ptr,
-                _info.num_heads, _info.num_seqs, _info.num_kv_heads, _info.scale,
-                _info.max_num_blocks_per_seq, _info.page_block_size,
-                _info.q_stride, _info.k_batch_stride, _info.k_row_stride, _info.k_head_stride,
-                _info.v_batch_stride, _info.v_row_stride, _info.v_head_stride,
-                _info.o_stride, stream);
-        default:
-            return INFINI_STATUS_BAD_TENSOR_SHAPE;
-        }
-    }
+    // bool need_workspace = false;
+    // if (const char *env = std::getenv("INFINIOP_FLASH_DECODE_SPLITKV")) {
+    //     // "auto" may enable split-kv depending on the runtime heuristic.
+    //     need_workspace = (std::strcmp(env, "auto") == 0) || (std::strcmp(env, "1") == 0) || (std::strcmp(env, "true") == 0);
+    // } else {
+    //     // Keep hd64 behavior unchanged, but for hd128 we default to split-kv decode, which needs workspace.
+    //     need_workspace = (_info.head_size == 128);
+    // }
+    // if (need_workspace && workspace_size < _workspace_size) {
+    //     return INFINI_STATUS_INSUFFICIENT_WORKSPACE;
+    // }
 
-    if (_info.index_dtype == INFINI_DTYPE_I32) {
-        const auto *block_table_i32 = static_cast<const int32_t *>(block_tables);
-        const auto *cache_lens_i32 = static_cast<const int32_t *>(cache_lens);
-        switch (_info.head_size) {
-        case 64:
-            return launch_decode_hd64_i32(
-                workspace, workspace_size,
-                out, q, k_cache, v_cache, _info.dtype,
-                block_table_i32, cache_lens_i32, alibi_ptr,
-                _info.num_heads, _info.num_seqs, _info.num_kv_heads, _info.scale,
-                _info.max_num_blocks_per_seq, _info.page_block_size,
-                _info.q_stride, _info.k_batch_stride, _info.k_row_stride, _info.k_head_stride,
-                _info.v_batch_stride, _info.v_row_stride, _info.v_head_stride,
-                _info.o_stride, stream);
-        case 128:
-            return launch_decode_hd128_i32(
-                workspace, workspace_size,
-                out, q, k_cache, v_cache, _info.dtype,
-                block_table_i32, cache_lens_i32, alibi_ptr,
-                _info.num_heads, _info.num_seqs, _info.num_kv_heads, _info.scale,
-                _info.max_num_blocks_per_seq, _info.page_block_size,
-                _info.q_stride, _info.k_batch_stride, _info.k_row_stride, _info.k_head_stride,
-                _info.v_batch_stride, _info.v_row_stride, _info.v_head_stride,
-                _info.o_stride, stream);
-        default:
-            return INFINI_STATUS_BAD_TENSOR_SHAPE;
-        }
-    }
+    // auto stream = static_cast<musaStream_t>(stream_);
 
-    if (_info.index_dtype == INFINI_DTYPE_U32) {
-        const auto *block_table_u32 = static_cast<const uint32_t *>(block_tables);
-        const auto *cache_lens_u32 = static_cast<const uint32_t *>(cache_lens);
-        switch (_info.head_size) {
-        case 64:
-            return launch_decode_hd64_u32(
-                workspace, workspace_size,
-                out, q, k_cache, v_cache, _info.dtype,
-                block_table_u32, cache_lens_u32, alibi_ptr,
-                _info.num_heads, _info.num_seqs, _info.num_kv_heads, _info.scale,
-                _info.max_num_blocks_per_seq, _info.page_block_size,
-                _info.q_stride, _info.k_batch_stride, _info.k_row_stride, _info.k_head_stride,
-                _info.v_batch_stride, _info.v_row_stride, _info.v_head_stride,
-                _info.o_stride, stream);
-        case 128:
-            return launch_decode_hd128_u32(
-                workspace, workspace_size,
-                out, q, k_cache, v_cache, _info.dtype,
-                block_table_u32, cache_lens_u32, alibi_ptr,
-                _info.num_heads, _info.num_seqs, _info.num_kv_heads, _info.scale,
-                _info.max_num_blocks_per_seq, _info.page_block_size,
-                _info.q_stride, _info.k_batch_stride, _info.k_row_stride, _info.k_head_stride,
-                _info.v_batch_stride, _info.v_row_stride, _info.v_head_stride,
-                _info.o_stride, stream);
-        default:
-            return INFINI_STATUS_BAD_TENSOR_SHAPE;
-        }
-    }
+    // const float *alibi_ptr = (alibi_slopes == nullptr) ? nullptr : static_cast<const float *>(alibi_slopes);
 
-    return INFINI_STATUS_BAD_TENSOR_DTYPE;
+    // if (_info.index_dtype == INFINI_DTYPE_I64) {
+    //     const auto *block_table_i64 = static_cast<const int64_t *>(block_tables);
+    //     const auto *cache_lens_i64 = static_cast<const int64_t *>(cache_lens);
+    //     switch (_info.head_size) {
+    //     case 64:
+    //         return launch_decode_hd64_i64(
+    //             workspace, workspace_size,
+    //             out, q, k_cache, v_cache, _info.dtype,
+    //             block_table_i64, cache_lens_i64, alibi_ptr,
+    //             _info.num_heads, _info.num_seqs, _info.num_kv_heads, _info.scale,
+    //             _info.max_num_blocks_per_seq, _info.page_block_size,
+    //             _info.q_stride, _info.k_batch_stride, _info.k_row_stride, _info.k_head_stride,
+    //             _info.v_batch_stride, _info.v_row_stride, _info.v_head_stride,
+    //             _info.o_stride, stream);
+    //     case 128:
+    //         return launch_decode_hd128_i64(
+    //             workspace, workspace_size,
+    //             out, q, k_cache, v_cache, _info.dtype,
+    //             block_table_i64, cache_lens_i64, alibi_ptr,
+    //             _info.num_heads, _info.num_seqs, _info.num_kv_heads, _info.scale,
+    //             _info.max_num_blocks_per_seq, _info.page_block_size,
+    //             _info.q_stride, _info.k_batch_stride, _info.k_row_stride, _info.k_head_stride,
+    //             _info.v_batch_stride, _info.v_row_stride, _info.v_head_stride,
+    //             _info.o_stride, stream);
+    //     default:
+    //         return INFINI_STATUS_BAD_TENSOR_SHAPE;
+    //     }
+    // }
+
+    // if (_info.index_dtype == INFINI_DTYPE_I32) {
+    //     const auto *block_table_i32 = static_cast<const int32_t *>(block_tables);
+    //     const auto *cache_lens_i32 = static_cast<const int32_t *>(cache_lens);
+    //     switch (_info.head_size) {
+    //     case 64:
+    //         return launch_decode_hd64_i32(
+    //             workspace, workspace_size,
+    //             out, q, k_cache, v_cache, _info.dtype,
+    //             block_table_i32, cache_lens_i32, alibi_ptr,
+    //             _info.num_heads, _info.num_seqs, _info.num_kv_heads, _info.scale,
+    //             _info.max_num_blocks_per_seq, _info.page_block_size,
+    //             _info.q_stride, _info.k_batch_stride, _info.k_row_stride, _info.k_head_stride,
+    //             _info.v_batch_stride, _info.v_row_stride, _info.v_head_stride,
+    //             _info.o_stride, stream);
+    //     case 128:
+    //         return launch_decode_hd128_i32(
+    //             workspace, workspace_size,
+    //             out, q, k_cache, v_cache, _info.dtype,
+    //             block_table_i32, cache_lens_i32, alibi_ptr,
+    //             _info.num_heads, _info.num_seqs, _info.num_kv_heads, _info.scale,
+    //             _info.max_num_blocks_per_seq, _info.page_block_size,
+    //             _info.q_stride, _info.k_batch_stride, _info.k_row_stride, _info.k_head_stride,
+    //             _info.v_batch_stride, _info.v_row_stride, _info.v_head_stride,
+    //             _info.o_stride, stream);
+    //     default:
+    //         return INFINI_STATUS_BAD_TENSOR_SHAPE;
+    //     }
+    // }
+
+    // if (_info.index_dtype == INFINI_DTYPE_U32) {
+    //     const auto *block_table_u32 = static_cast<const uint32_t *>(block_tables);
+    //     const auto *cache_lens_u32 = static_cast<const uint32_t *>(cache_lens);
+    //     switch (_info.head_size) {
+    //     case 64:
+    //         return launch_decode_hd64_u32(
+    //             workspace, workspace_size,
+    //             out, q, k_cache, v_cache, _info.dtype,
+    //             block_table_u32, cache_lens_u32, alibi_ptr,
+    //             _info.num_heads, _info.num_seqs, _info.num_kv_heads, _info.scale,
+    //             _info.max_num_blocks_per_seq, _info.page_block_size,
+    //             _info.q_stride, _info.k_batch_stride, _info.k_row_stride, _info.k_head_stride,
+    //             _info.v_batch_stride, _info.v_row_stride, _info.v_head_stride,
+    //             _info.o_stride, stream);
+    //     case 128:
+    //         return launch_decode_hd128_u32(
+    //             workspace, workspace_size,
+    //             out, q, k_cache, v_cache, _info.dtype,
+    //             block_table_u32, cache_lens_u32, alibi_ptr,
+    //             _info.num_heads, _info.num_seqs, _info.num_kv_heads, _info.scale,
+    //             _info.max_num_blocks_per_seq, _info.page_block_size,
+    //             _info.q_stride, _info.k_batch_stride, _info.k_row_stride, _info.k_head_stride,
+    //             _info.v_batch_stride, _info.v_row_stride, _info.v_head_stride,
+    //             _info.o_stride, stream);
+    //     default:
+    //         return INFINI_STATUS_BAD_TENSOR_SHAPE;
+    //     }
+    // }
+    // 
+    // return INFINI_STATUS_BAD_TENSOR_DTYPE;
+}
+
+infiniStatus_t Descriptor::meta(
+    void *input_offsets,
+    void *total_sequence_lengths, 
+    void *mtt_tasks,
+    int num_batch,
+    int num_q_heads,
+    int num_kv_heads,
+    int block_size,
+    void *stream_)  {
+    musaStream_t stream = (musaStream_t)stream_;
+
+    get_paged_gqa_decode_meta_graph_compatible(
+        input_offsets,
+        total_sequence_lengths,
+        mtt_tasks,
+        stream,
+        num_batch,
+        num_q_heads,
+        num_kv_heads,
+        block_size
+    );
+
+    return INFINI_STATUS_SUCCESS;
 }
 
 } // namespace op::paged_attention::moore

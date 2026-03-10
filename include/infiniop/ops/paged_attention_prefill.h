@@ -2,7 +2,8 @@
 #define __INFINIOP_PAGED_ATTENTION_PREFILL_API_H__
 
 #include "../operator_descriptor.h"
-
+#include <vector>
+#include <cstdint>
 // Define an opaque handle for the Paged Attention Prefill descriptor.
 typedef struct InfiniopDescriptor *infiniopPagedAttentionPrefillDescriptor_t;
 
@@ -76,6 +77,19 @@ __C __export infiniStatus_t infiniopPagedAttentionPrefill(
     const void *seq_lens,
     const void *cum_seq_lens_q,
     const void *alibi_slopes,
+    void *stream,
+    float scale,
+    std::vector<int32_t> size, 
+    std::vector<int32_t> stride);
+
+__C __export infiniStatus_t infiniopPagedAttentionPrefill_meta(
+    void *input_offsets,
+    void *total_sequence_lengths,
+    void *mtt_tasks,
+    int num_batch,
+    int num_q_heads,
+    int num_kv_heads,
+    int block_size,
     void *stream);
 
 /**

@@ -84,7 +84,7 @@ void Graph::instantiate() {
 
     if (infinirtStreamBeginCapture(
             context::getStream(),
-            INFINIRT_STREAM_CAPTURE_MODE_RELAXED)
+            INFINIRT_STREAM_CAPTURE_MODE_GLOBAL)
         != INFINI_STATUS_SUCCESS) {
         return;
     }

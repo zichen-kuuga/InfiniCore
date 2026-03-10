@@ -49,7 +49,16 @@
             const void *seq_lens,                                               \
             const void *cum_seq_lens_q,                                         \
             const void *alibi_slopes,                                           \
-            void *stream) const;                                                \
+            void *stream,                                                       \
+            float scale,                                                        \
+            std::vector<int32_t> size,                                          \
+            std::vector<int32_t> stride) const;                                 \
+                                                                                \
+        static infiniStatus_t meta(                                             \
+            void *input_offsets, void *total_sequence_lengths,                  \
+            void *mtt_tasks, int num_batch, int num_q_heads, int num_kv_heads,  \
+            int block_size,                                                     \
+            void *stream);                                                      \
     };                                                                          \
     }
 

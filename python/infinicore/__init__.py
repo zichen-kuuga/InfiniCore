@@ -1,10 +1,5 @@
 import contextlib
 
-with contextlib.suppress(ImportError):
-    from ._preload import preload
-
-    preload()
-
 import infinicore.context as context
 import infinicore.nn as nn
 
@@ -46,6 +41,7 @@ from infinicore.dtype import (
     long,
     short,
     uint8,
+    uint32,
 )
 from infinicore.ops.add import add
 from infinicore.ops.add_rms_norm import add_rms_norm
@@ -116,6 +112,7 @@ __all__ = [
     "long",
     "short",
     "uint8",
+    "uint32",
     # Operations.
     "add",
     "add_rms_norm",

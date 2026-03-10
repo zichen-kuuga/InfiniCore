@@ -82,7 +82,7 @@ public:
 
         // Keep it simple: require total_kv_lens + cum_seqlens_q to be int64 for now
         // (matches current paged_attention_prefill signature). We will convert to int32 internally later.
-        if (total_kv_lens_desc->dtype() != INFINI_DTYPE_I64 || cum_seqlens_q_desc->dtype() != INFINI_DTYPE_I64) {
+        if (total_kv_lens_desc->dtype() != INFINI_DTYPE_I32 || cum_seqlens_q_desc->dtype() != INFINI_DTYPE_I32) {
             return INFINI_STATUS_BAD_TENSOR_DTYPE;
         }
 

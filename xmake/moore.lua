@@ -16,22 +16,7 @@ rule("mu")
         local mcc = MUSA_ROOT .. "/bin/mcc"
         local includedirs = table.concat(target:get("includedirs"), " ")
 
-        local args = {
-            "-c", sourcefile,
-            "-o", objectfile,
-            "-I" .. MUSA_ROOT .. "/include",
-            "-O3",
-            "-fPIC",
-            "-Wall",
-            "-std=c++17",
-            "-pthread"
-        }
-        local moore_gpu_arch = get_config("moore-gpu-arch")
-
-        if moore_gpu_arch == "mp_31" then
-            table.insert(args, 1, "--cuda-gpu-arch=mp_31")
-        end
-
+        local args = {"--cuda-gpu-arch=mp_31", "-DUSE_MUSA", "-c", sourcefile, "-o", objectfile, "-I" .. MUSA_ROOT .. "/include", "-O3", "-fPIC", "-Wall", "-std=c++17", "-pthread"}
         for _, includedir in ipairs(target:get("includedirs")) do
             table.insert(args, "-I" .. includedir)
         end
@@ -66,6 +51,9 @@ target("infiniop-moore")
 
     -- Add source files for Moore per_channel_quant_int8 backends.
     add_files("../src/infiniop/ops/quant/per_channel_quant_int8/moore/*.mu", {rule = "mu"})
+    local INFINI_ROOT = os.getenv("INFINI_ROOT") or (os.getenv(is_host("windows") and "HOMEPATH" or "HOME") .. "/.infini")
+    add_linkdirs(INFINI_ROOT.."/lib")
+    add_links("attention")
 target_end()
 
 target("infinirt-moore")
@@ -83,14 +71,16 @@ target("infiniccl-moore")
     set_kind("static")
     add_deps("infinirt")
     on_install(function (target) end)
+    set_languages("cxx17")
     set_warnings("all", "error")
     if not is_plat("windows") then
-        add_cxflags("-fPIC")
+        add_cxflags("-lstdc++", "-fPIC", "-Wno-comment")
         add_cxxflags("-fPIC")
     end
     if has_config("ccl") then
         add_links("libmccl.so")
         add_files("../src/infiniccl/moore/*.cc")
+        add_files("../src/infiniccl/moore/*.mu", {rule = "mu"})
         
         -- Moore GPU arch with mp_31 support mcclBfloat16 in MCCL
         if get_config("moore-gpu-arch") == "mp_31" then

@@ -7,6 +7,8 @@
 #include "../../../devices/moore/moore_kernel_common.h"
 #include "paged_attention_prefill_kernel.h"
 #include "paged_attention_prefill_moore.h"
+#include "flashattention.h"
+#include "flashattention_meta.h"
 
 template <typename Tdata, typename Tcompute>
 infiniStatus_t launchPagedAttentionPrefill(
@@ -92,35 +94,57 @@ infiniStatus_t Descriptor::calculate(
     void *workspace, size_t workspace_size,
     void *out, const void *q, const void *k_cache, const void *v_cache,
     const void *block_tables,
-    const void *seq_lens,
+    const void *mtt_tasks,
     const void *cum_seq_lens_q,
     const void *alibi_slopes,
-    void *stream_) const {
+    void *stream_,
+    float scale,
+    std::vector<int32_t> size, 
+    std::vector<int32_t> stride) const {
 
     musaStream_t stream = (musaStream_t)stream_;
 
-#define LAUNCH_KERNEL(Tdata, Tcompute)                                                             \
-    launchPagedAttentionPrefill<Tdata, Tcompute>(                                                  \
-        (Tdata *)out, (const Tdata *)q, (const Tdata *)k_cache, (const Tdata *)v_cache,            \
-        (const int64_t *)block_tables, (const int64_t *)seq_lens, (const int64_t *)cum_seq_lens_q, \
-        (const float *)alibi_slopes,                                                               \
-        _info.num_heads, _info.num_seqs, _info.num_kv_heads,                                       \
-        _info.scale, _info.max_num_blocks_per_seq,                                                 \
-        _info.page_block_size, _info.total_q_tokens,                                                    \
-        _info.head_size,                                                                           \
-        _info.k_batch_stride, _info.k_head_stride,                                               \
-        _info.q_stride, _info.q_head_stride,                                                       \
-        stream)
+    gqa_attn_prefill_with_kvcache(
+        const_cast<void*>(q),
+        const_cast<void*>(k_cache),
+        const_cast<void*>(v_cache),
+        const_cast<void*>(block_tables),
+        const_cast<void*>(mtt_tasks),
+        true, 
+        scale,
+        out,
+        size,
+        stride,
+        stream
+    );
 
-    if (_info.dtype == INFINI_DTYPE_F16) {
-        return LAUNCH_KERNEL(half, float);
-    } else if (_info.dtype == INFINI_DTYPE_BF16) {
-        return LAUNCH_KERNEL(__mt_bfloat16, float);
-    } else if (_info.dtype == INFINI_DTYPE_F32) {
-        return LAUNCH_KERNEL(float, float);
-    }
+    return INFINI_STATUS_SUCCESS;
+}
 
-    return INFINI_STATUS_BAD_TENSOR_DTYPE;
+
+infiniStatus_t Descriptor::meta(
+    void *input_offsets,
+    void *total_sequence_lengths, 
+    void *mtt_tasks,
+    int num_batch,
+    int num_q_heads,
+    int num_kv_heads,
+    int block_size,
+    void *stream_)  {
+    musaStream_t stream = (musaStream_t)stream_;
+
+    get_paged_gqa_prefill_meta_graph_compatible(
+        input_offsets,
+        total_sequence_lengths,
+        mtt_tasks,
+        stream,
+        num_batch,
+        num_q_heads,
+        num_kv_heads,
+        block_size
+    );
+
+    return INFINI_STATUS_SUCCESS;
 }
 
 } // namespace op::paged_attention_prefill::moore
