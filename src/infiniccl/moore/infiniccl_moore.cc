@@ -111,23 +111,11 @@ infiniStatus_t allReduce(
 
     CustomAllReduceComm* customComm = static_cast<CustomAllReduceComm*>(comm->comm);
     if (customComm->should_custom_ar(sendbuf, count, datatype) == false) {
-        // std::cout << "using mccl" << std::endl;
-        // std::cout << "using mccl count: " << count << ", datatype: " << getMcclDtype(datatype) << std::endl;
         CHECK_MCCL(mcclAllReduce(sendbuf, recvbuf, count, getMcclDtype(datatype),
                              getMcclRedOp(op), getMcclComm(comm), getMusaStream(stream)));
-        // std::cout << "end cmccl" << std::endl;
     } else {
-        // std::cout << "using custom all reduce" << std::endl;
-        // std::cout << "using mccl count: " << count << ", datatype: " << getMcclDtype(datatype) << std::endl;
         auto rank = customComm->crank;
         all_reduce(customComm->custom_ptr, sendbuf, recvbuf, count, getMcclDtype(datatype), customComm->buffer_ptrs[rank], customComm->max_size, getMusaStream(stream));
-        musaError_t e = musaStreamSynchronize(getMusaStream(stream));
-        if (e != musaSuccess) {
-            printf("Failed: Cuda error %s:%d '%s'\n", __FILE__, __LINE__,
-                   musaGetErrorString(e));
-            exit(EXIT_FAILURE);
-        }
-        // std::cout << "end custom all reduce" << std::endl;
     }
 
     return INFINI_STATUS_SUCCESS;

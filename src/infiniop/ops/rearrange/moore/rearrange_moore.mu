@@ -355,13 +355,6 @@ infiniStatus_t launchKernel(
                         == musaSuccess,
                     INFINI_STATUS_INTERNAL_ERROR);
 
-    // Synchronize the device to detect potential asynchronous kernel execution errors.
-    musaError_t err = musaDeviceSynchronize();
-    if (err != musaSuccess) {
-        std::cerr << "[ERROR] musaDeviceSynchronize failed: " << err << std::endl;
-        return INFINI_STATUS_INTERNAL_ERROR;
-    }
-
     return INFINI_STATUS_SUCCESS;
 }
 
