@@ -90,7 +90,7 @@ infiniStatus_t Descriptor::create(
     return INFINI_STATUS_SUCCESS;
 }
 
-infiniStatus_t Descriptor::calculate(
+infiniStatus_t Descriptor::calculate(infiniopCreatePagedAttentionPrefillDescriptor
     void *workspace, size_t workspace_size,
     void *out, const void *q, const void *k_cache, const void *v_cache,
     const void *block_tables,
@@ -99,8 +99,37 @@ infiniStatus_t Descriptor::calculate(
     const void *alibi_slopes,
     void *stream_,
     float scale,
-    std::vector<int32_t> size, 
-    std::vector<int32_t> stride) const {
+    void* size_ptr, 
+    void* stride_ptr) const {
+
+    const int32_t* size_int32_ptr = static_cast<const int32_t*>(size_ptr);
+    const int32_t* stride_int32_ptr = static_cast<const int32_t*>(stride_ptr);
+    const int32_t* mtt_tasks_int32_ptr = static_cast<const int32_t*>(mtt_tasks);
+
+    std::vector<int32_t> size(size_int32_ptr, size_int32_ptr + 10);
+    std::vector<int32_t> stride(stride_int32_ptr, stride_int32_ptr + 6);
+    std::vector<int32_t> task(mtt_tasks_int32_ptr, mtt_tasks_int32_ptr + 2048);
+
+    std::cout << "size vector (" << size.size() << " elements): [";
+    for (size_t i = 0; i < size.size(); ++i) {
+        std::cout << size[i];
+        if (i < size.size() - 1) std::cout << ", ";
+    }
+    std::cout << "]" << std::endl;
+
+    std::cout << "stride vector (" << stride.size() << " elements): [";
+    for (size_t i = 0; i < stride.size(); ++i) {
+        std::cout << stride[i];
+        if (i < stride.size() - 1) std::cout << ", ";
+    }
+    std::cout << "]" << std::endl;
+
+    std::cout << "task vector (" << task.size() << " elements): [";
+    for (size_t i = 0; i < task.size(); ++i) {
+        std::cout << task[i];
+        if (i < task.size() - 1) std::cout << ", ";
+    }
+    std::cout << "]" << std::endl;
 
     musaStream_t stream = (musaStream_t)stream_;
 

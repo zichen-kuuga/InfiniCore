@@ -59,22 +59,22 @@ void calculate(Tensor out, Tensor q, Tensor k_cache, Tensor v_cache,
         static_cast<int32_t>(q->strides()[0]), static_cast<int32_t>(q->strides()[1])
     };
 
-    INFINICORE_CHECK_ERROR(infiniopPagedAttentionPrefill(
-        desc,
-        workspace->data(),
-        workspace_size,
-        out->data(),
-        q->data(),
-        k_cache->data(),
-        v_cache->data(),
-        block_tables->data(),
-        mtt_tasks->data(),
-        cum_seqlens_q->data(),
-        alibi_slopes.has_value() ? alibi_slopes.value()->data() : nullptr,
-        context::getStream(),
-        scale,
-        size,
-        stride));
+    // INFINICORE_CHECK_ERROR(infiniopPagedAttentionPrefill(
+    //     desc,
+    //     workspace->data(),
+    //     workspace_size,
+    //     out->data(),
+    //     q->data(),
+    //     k_cache->data(),
+    //     v_cache->data(),
+    //     block_tables->data(),
+    //     mtt_tasks->data(),
+    //     cum_seqlens_q->data(),
+    //     alibi_slopes.has_value() ? alibi_slopes.value()->data() : nullptr,
+    //     context::getStream(),
+    //     scale,
+    //     size,
+    //     stride));
 }
 
 void meta(

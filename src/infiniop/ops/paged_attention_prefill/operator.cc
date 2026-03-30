@@ -96,8 +96,8 @@ __C infiniStatus_t infiniopPagedAttentionPrefill(
     const void *alibi_slopes,
     void *stream,
     float scale,
-    std::vector<int32_t> size, 
-    std::vector<int32_t> stride) {
+    void* size, 
+    void* stride) {
 
 #define CALCULATE(CASE, NAMESPACE)                                                                      \
     case CASE:                                                                                          \

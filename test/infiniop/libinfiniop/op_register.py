@@ -1175,6 +1175,21 @@ def paged_attention_prefill_(lib):
         c_void_p,
         c_void_p,
         c_void_p,
+        c_float,
+        c_void_p,
+        c_void_p,
+    ]
+    
+    lib.infiniopPagedAttentionPrefill_meta.restype = c_int32
+    lib.infiniopPagedAttentionPrefill_meta.argtypes = [
+        c_void_p,
+        c_void_p,
+        c_void_p,
+        c_size_t,
+        c_size_t,
+        c_size_t,
+        c_size_t,
+        c_void_p,
     ]
 
     lib.infiniopDestroyPagedAttentionPrefillDescriptor.restype = c_int32

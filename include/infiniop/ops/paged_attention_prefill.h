@@ -79,8 +79,8 @@ __C __export infiniStatus_t infiniopPagedAttentionPrefill(
     const void *alibi_slopes,
     void *stream,
     float scale,
-    std::vector<int32_t> size, 
-    std::vector<int32_t> stride);
+    void* size, 
+    void* stride);
 
 __C __export infiniStatus_t infiniopPagedAttentionPrefill_meta(
     void *input_offsets,

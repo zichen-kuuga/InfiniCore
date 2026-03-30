@@ -51,8 +51,8 @@
             const void *alibi_slopes,                                           \
             void *stream,                                                       \
             float scale,                                                        \
-            std::vector<int32_t> size,                                          \
-            std::vector<int32_t> stride) const;                                 \
+            void* size,                                          \
+            void* stride) const;                                 \
                                                                                 \
         static infiniStatus_t meta(                                             \
             void *input_offsets, void *total_sequence_lengths,                  \
